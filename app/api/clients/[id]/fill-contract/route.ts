@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
   const { data: client } = await supabase
     .from("clients")
-    .select("first_name, last_name, email, phone")
+    .select("first_name, last_name, email, phone, partner_first, partner_last")
     .eq("id", params.id)
     .eq("owner_id", user.id)
     .single();
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
 
       const { data: pkg } = await supabase
         .from("packages")
-        .select("name, includes_photography, includes_videography, base_price, max_hours, team, deliverables, timeline, photo_count_min, photo_count_max")
+        .select("name, includes_photography, includes_videography, base_price, max_hours, hourly_rate, team, deliverables, timeline, photo_count_min, photo_count_max")
         .eq("id", booking.package_id)
         .single();
 
@@ -154,6 +154,15 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
           enquiryData.svc_video = "Yes";
         } else {
           enquiryData.svc_photo = "Yes";
+        }
+
+        // Extra-hour rate for Section 2.1: the package's own hourly_rate,
+        // or the hourly price for hourly (max_hours = null) packages.
+        // If neither is set, the contract falls back to $250.
+        if (pkg.hourly_rate != null) {
+          enquiryData.extra_hour_rate = Number(pkg.hourly_rate);
+        } else if (!pkg.max_hours && pkg.base_price != null) {
+          enquiryData.extra_hour_rate = Number(pkg.base_price);
         }
 
         // Live package data — drives Section 3 of the contract directly
@@ -183,6 +192,9 @@ export async function POST(req: NextRequest, props: { params: Promise<{ id: stri
     if (!enquiryData.full_name) {
       enquiryData.full_name = (client.first_name ?? "") + " " + (client.last_name ?? "");
       enquiryData.full_name = enquiryData.full_name.trim();
+      // Couples: name both partners as Client on the contract
+      const partner = ((client.partner_first ?? "") + " " + (client.partner_last ?? "")).trim();
+      if (partner) enquiryData.full_name = enquiryData.full_name + " & " + partner;
     }
     if (!enquiryData.email) enquiryData.email = client.email ?? "";
   }

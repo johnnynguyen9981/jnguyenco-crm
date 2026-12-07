@@ -204,6 +204,10 @@ export interface EnquiryData {
   // will NOT use this Client's Images for portfolio/website/social media/
   // marketing purposes. Set per-booking for clients who request privacy.
   no_portfolio_marketing_use?: boolean;
+  // Rate charged per extra hour beyond the booked coverage. Set by the
+  // fill-contract route from the package's hourly_rate (or the hourly
+  // package price). Falls back to $250 (standard wedding videography rate).
+  extra_hour_rate?: string | number | null;
   // Explicit pricing — override package-derived values when supplied
   total_fee?: string | number;
   deposit_amount?: string | number;
@@ -489,6 +493,10 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
   const discountAmt = hasDiscount ? listPrice - total : null;
   const discountPct = hasDiscount && listPrice > 0 ? Math.round((1 - total / listPrice) * 100) : null;
 
+  const extraHourRate = d.extra_hour_rate != null && d.extra_hour_rate !== "" && !isNaN(Number(d.extra_hour_rate))
+    ? fmt(Number(d.extra_hour_rate))
+    : "$250";
+
   const location   = [d.venue, d.suburb].filter(Boolean).join(", ") || "—";
   const hours      = pkg?.hours ?? null;        // fixed package duration (Wedding/Portrait) — null for hourly packages
   const images     = pkg?.images ?? null;
@@ -545,12 +553,12 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
       : fmtTime(d.start_time) + " – " + fmtTime(d.end_time);
 
   return (
-    <Document title={"Photography Contract – " + clientName} author="JNguyen Co.">
+    <Document title={"Photography & Videography Contract – " + clientName} author="JNguyen Co.">
       <Page size="A4" style={s.page}>
         <Header />
         <Footer />
 
-        <Text style={s.contractTitle}>PHOTOGRAPHY SERVICES AGREEMENT</Text>
+        <Text style={s.contractTitle}>PHOTOGRAPHY &amp; VIDEOGRAPHY SERVICES AGREEMENT</Text>
         <Text style={s.contractSubtitle}>{"Agreement Date: " + today()}</Text>
 
         <SummaryCard d={d} pkg={pkg} svc={svc} total={total} deposit={deposit} remaining={remaining}
@@ -565,6 +573,10 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           <Text style={{ fontFamily: "Montserrat-SemiBold" }}>JNguyen Co.</Text>
           {" (ABN " + BUSINESS_ABN + ") (\"Photographer\")."}
         </Text>
+        <Text style={s.body}>
+          In this Agreement, &quot;Photographer&quot; includes photography and/or videography
+          services, as selected in Section 1.1.
+        </Text>
 
         <Divider />
 
@@ -573,7 +585,7 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         <Text style={s.subheading}>1.1 Services</Text>
         <Text style={s.body}>
           Subject to the terms set out herein, Client engages Photographer to provide, and
-          Photographer agrees to provide, the photography services described in this Section 1.1
+          Photographer agrees to provide, the photography and/or videography services described in this Section 1.1
           (the &quot;Services&quot;).
         </Text>
         <Field label="Date of Event:"           value={fmtDate(d.event_date)} />
@@ -594,9 +606,10 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         </Text>
         <Text style={s.subheading}>1.2 Exclusivity</Text>
         <Text style={s.body}>
-          Client acknowledges and agrees that Photographer will be the exclusive provider of
-          the Services in coverage of the Event, unless otherwise agreed to by the parties in
-          writing.
+          Photographer will be the exclusive provider of the type of service booked in
+          Section 1.1 (photography and/or videography) at the Event, unless agreed otherwise in
+          writing. This does not limit Client from engaging other vendors, including another
+          photographer or videographer, for services not included in this Agreement.
         </Text>
 
         <Divider />
@@ -616,7 +629,7 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           <Field label="Discount Applied:" value={discountPct + "% off — you save " + fmt(discountAmt)} />
         )}
         <Field label="Total Fee for Services:"  value={fmt(total)} />
-        <Field label="Additional Hourly Rate:"  value="$100 per hour" />
+        <Field label="Additional Hourly Rate:"  value={extraHourRate + " per hour (only if Client asks for extra time)"} />
         <Field label="Deposit due on signing:"  value={fmt(deposit)} />
         <Field label="Remaining balance due:"   value={fmt(remaining) + " — due at end of event day (" + fmtDate(d.event_date) + ")"} />
         <Text style={s.subheading}>2.2 Late Payment</Text>
@@ -678,8 +691,8 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         <Section title="4. Digital Delivery & Media Access" />
         <Text style={s.subheading}>4.1 Delivery Method</Text>
         <Text style={s.body}>
-          All final deliverables — edited images (JPEG format) and highlight film (MP4 format) — will be
-          delivered exclusively via a private shared Google Drive download link (&quot;Gallery Link&quot;). The Gallery
+          All final deliverables listed in Section 3 (edited images in JPEG format and films in MP4
+          format, as applicable) will be delivered exclusively via a private shared Google Drive download link (&quot;Gallery Link&quot;). The Gallery
           Link will be issued to the Client at the email address provided in this Agreement once the full
           balance has been cleared. Gallery passwords are not used; the link is shared directly and securely.
         </Text>
@@ -714,7 +727,7 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           Clients who require deliverables on a physical USB drive may request this service at any time
           during the Access Period for a fee of $30 AUD (flat rate). USB delivery is by pickup only
           (Canberra, ACT) — no postal delivery is included in this fee. The USB will contain all final
-          edited JPEGs and the MP4 highlight film at the same quality and resolution as the Gallery Link.
+          deliverables listed in Section 3 at the same quality and resolution as the Gallery Link.
           USB requests made after the Access Period has expired cannot be fulfilled, as files will have
           been permanently deleted. To request a USB, contact the Photographer at
           johnny.nguyen@jnguyen.co prior to the Access Period expiry date.
@@ -758,44 +771,64 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           Services or travel that is otherwise requested by Client where the location of the
           performance of the Services is not in the city of Canberra, Australia.
         </Text>
-        <Text style={s.subheading}>6.3 Waiver</Text>
+        <Text style={s.subheading}>6.3 Release</Text>
         <Text style={s.body}>
-          Client (on behalf of himself/herself and any other participant whose image or
-          recording may be captured by the Services) hereby waives all rights and claims,
-          and releases Photographer from any claim or cause of action, whether now known or
-          unknown, relating to the sale, display, license, use and exploitation of Images
-          pursuant to this Agreement.
+          Client releases Photographer from claims relating to the capture of Images at the
+          Event, and to the use of Images in the ways permitted by this Agreement. Nothing in
+          this clause allows any use of Images beyond Sections 6.4, 10 and 11.
         </Text>
-        <Text style={s.subheading}>6.4 Model Release</Text>
+        <Text style={s.subheading}>6.4 Marketing Use and Privacy</Text>
         {d.no_portfolio_marketing_use ? (
+          <View style={s.notice}>
+            <Text style={s.noticeText}>
+              By agreement with Client, Photographer will NOT use any Images from this
+              engagement for Photographer&apos;s portfolio, website, social media, or any other
+              marketing or promotional materials, including detail images. Images will be used
+              solely to produce and deliver Client&apos;s Work Product under this Agreement.
+            </Text>
+          </View>
+        ) : (
           <>
             <Text style={s.body}>
-              Client (on behalf of himself/herself and all persons whose likeness is captured
-              during the Services) warrants that they have obtained consent from all attendees
-              over the age of 18 and from the parent or guardian of any minors whose likeness
-              may be captured, for Photographer&apos;s use of Images as set out in this Agreement.
+              (a) Ask first. Photographer will not publish any Image in which Client or any guest
+              can reasonably be identified in its portfolio, website, social media, advertising,
+              competitions or any other marketing, without Client&apos;s prior written permission.
+              Email is enough, and permission can be given item by item.
             </Text>
-            <View style={s.notice}>
-              <Text style={s.noticeText}>
-                By agreement with Client, Photographer will NOT use any Images from this
-                engagement for Photographer&apos;s portfolio, website, social media, or any other
-                marketing or promotional materials. Images will be used solely to produce and
-                deliver Client&apos;s Work Product under this Agreement. This supersedes
-                Photographer&apos;s standard portfolio/marketing licence for this booking only.
-              </Text>
-            </View>
+            <Text style={s.body}>
+              (b) Without that permission, Photographer may share only non-identifying detail
+              Images (for example décor, florals, table settings, venue details, rings, attire
+              details or hands) in which no person can reasonably be identified. Photographer will
+              not name or tag Client, or post Event details that identify Client, without
+              permission.
+            </Text>
           </>
-        ) : (
-          <Text style={s.body}>
-            Client (on behalf of himself/herself and all persons whose likeness is captured
-            during the Services) hereby grants Photographer an irrevocable, worldwide,
-            royalty-free licence to use, display, publish and reproduce any Images containing
-            Client&apos;s or any attendee&apos;s likeness for the purposes of Photographer&apos;s portfolio,
-            website, social media, and general marketing and promotional materials. Client
-            warrants that they have obtained consent from all attendees over the age of 18 and
-            from the parent or guardian of any minors whose likeness may be captured.
-          </Text>
         )}
+        <Text style={s.body}>
+          (c) Video guest book messages, vows and speeches will not be used publicly without
+          Client&apos;s written permission. Guest book clips also need the permission of the guest
+          who appears in them.
+        </Text>
+        <Text style={s.body}>
+          (d) Client may withdraw permission at any time. Photographer will remove the relevant
+          content from channels it controls within 14 days. This does not apply to printed
+          material already produced, or content already shared by third parties.
+        </Text>
+        <Text style={s.body}>
+          (e) Photographer will take reasonable steps to respect guests&apos; wishes. Taking part in
+          any video guest book is voluntary. Client agrees to tell Photographer before the Event
+          about any guest who must not be photographed or filmed.
+        </Text>
+        <Text style={s.body}>
+          (f) Photographer stores files privately and only shares them with staff and contractors
+          working on this booking (which may include editors located outside Australia), who must
+          keep them confidential and not share or publish them.
+        </Text>
+        <Text style={s.body}>
+          (g) This Section 6.4 applies to Photographer and to all of its staff and contractors,
+          including on their own personal or business portfolios and social media accounts.
+          Photographer is responsible for any breach of this Section by its staff or contractors.
+        </Text>
 
         <Divider />
 
@@ -876,19 +909,19 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           Photographer will be under no obligation to perform the Services other than on the
           original date of the event.
         </Text>
-        <Text style={s.subheading}>9.4 No Refund</Text>
+        <Text style={s.subheading}>9.4 Refunds</Text>
         <Text style={s.body}>
-          Client acknowledges and agrees that Cancellation by Client will not result in a
-          refund of any fees paid on or prior to the date of Cancellation by Client.
+          If Client cancels with at least the Minimum Notice, Photographer keeps the Deposit and
+          refunds any other amounts paid. If Client cancels with less than the Minimum Notice,
+          the full Fees remain payable and no refund is given.
         </Text>
-        <Text style={s.subheading}>9.5 Replacement</Text>
+        <Text style={s.subheading}>9.5 Cancellation by Photographer</Text>
         <Text style={s.body}>
-          In the event that Photographer is unable to perform the Services, Photographer,
-          subject to Client&apos;s consent (not to be unreasonably withheld), shall cause a
-          replacement photographer to perform the Services. In the event that such consent
-          is not obtained, Photographer shall terminate this Agreement and shall return the
-          Deposit and all fees paid by Client, and thereafter shall have no further liability
-          to Client.
+          If Photographer is unable to perform the Services for any reason, Photographer will
+          offer a suitable replacement for Client&apos;s approval. If Client does not approve the
+          replacement, or no replacement can be found, Photographer will refund all payments
+          received from Client, including the Deposit, within 14 days. Photographer&apos;s total
+          liability under this Agreement is limited as set out in Section 12.4.
         </Text>
 
         <Divider />
@@ -896,14 +929,16 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         {/* 10 */}
         <Section title="10. Ownership of Work Product" />
         <Text style={s.body}>
-          Photographer will own all right, title and interest in all Work Product. Client
-          hereby grants Photographer and any of its service providers an exclusive,
-          royalty-free, worldwide, irrevocable, transferable and sublicensable license to
-          use any materials created by Client or attendees during the performance of the
-          Services that may be protected by copyright (&quot;Event Materials&quot;) as part of any
-          Work Product or in connection with the marketing, advertising or promotion of
-          Photographer&apos;s services, including in connection with Photographer&apos;s studio,
-          portfolio, website or social media, in any format or medium.
+          Photographer owns all copyright and other rights in the Work Product. The parties
+          agree this is an agreement to the contrary for the purposes of sections 35 and 98 of
+          the Copyright Act 1968 (Cth). Photographer&apos;s own use of the Work Product is limited
+          by Section 6.4.
+        </Text>
+        <Text style={s.body}>
+          Client grants Photographer a non-exclusive, royalty-free licence to include any
+          materials created by Client or attendees during the Event (for example speeches,
+          décor or performances) in the Work Product, and to use them only in the ways
+          permitted by Section 6.4.
         </Text>
 
         <Divider />
@@ -912,17 +947,19 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         <Section title="11. Limited License to Client" />
         <View style={s.notice}>
           <Text style={s.noticeText}>
-            In plain terms: You are free to share and print your photos for personal use,
-            including on your personal social media accounts. You may not sell them or use
-            them for commercial purposes without the Photographer&apos;s written consent.
+            In plain terms: You are free to keep, print and share your photos and films for
+            personal use, including on your personal social media accounts. You may not sell
+            them or use them for commercial purposes without the Photographer&apos;s written consent.
           </Text>
         </View>
         <Text style={s.subheading}>11.1 Personal Use</Text>
         <Text style={s.body}>
-          Photographer hereby grants Client an exclusive, limited, irrevocable, royalty-free,
-          non-transferable and non-sublicensable license to use Work Product for Client&apos;s
-          Personal Use, provided that Client does not remove any attribution or copyright
-          notices included by Photographer. &quot;Personal Use&quot; includes use of photos on Client&apos;s
+          Photographer grants Client a non-exclusive, perpetual, royalty-free, non-transferable
+          licence to use the Work Product for Client&apos;s Personal Use. This includes the right to
+          download, keep, copy, back up, print and share all final deliverables (including every
+          film and every individual clip delivered) with family and friends, provided that
+          Client does not remove any attribution or copyright notices included by Photographer.
+          &quot;Personal Use&quot; includes use of photos and films on Client&apos;s
           personal social media pages; in personal creations such as scrapbooks or albums;
           in non-commercial physical display; and in personal communications such as family
           newsletter, email, or holiday card. Client will not make any other use of the Work
@@ -936,10 +973,11 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         <Section title="12. Indemnity and Limitation of Liability" />
         <Text style={s.subheading}>12.1 Indemnification</Text>
         <Text style={s.body}>
-          Client agrees to indemnify, defend and hold harmless Photographer and its
-          affiliates, employees, agents and independent contractors for any injury, property
-          damage, liability, claim or other cause of action arising out of or related to the
-          Services and/or Work Product Photographer provides to Client.
+          Each party indemnifies the other for loss, injury or damage caused by its own
+          negligence, breach of this Agreement or unlawful act (including, for Photographer, the
+          acts of its Photography Staff), except to the extent the other party caused it. Client
+          is not responsible for any claim or loss caused by the negligence or misconduct of
+          Photographer or its staff or contractors.
         </Text>
         <Text style={s.subheading}>12.2 Force Majeure</Text>
         <Text style={s.body}>
@@ -974,7 +1012,7 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
         <Field label="Client's Email:"        value={d.email || "—"} />
         <Field label="Client's Phone:"        value={d.phone || "—"} />
         <Text style={s.subheading}>13.2 Survival</Text>
-        <Text style={s.body}>Articles 4 (Digital Delivery & Media Access), 10, 11, 12 and 13 will survive termination of this Agreement.</Text>
+        <Text style={s.body}>Section 6.4 (Marketing Use and Privacy) and Articles 4 (Digital Delivery & Media Access), 10, 11, 12 and 13 will survive termination of this Agreement.</Text>
         <Text style={s.subheading}>13.3 Governing Law</Text>
         <Text style={s.body}>
           This Agreement will be governed by the laws of the Australian Capital Territory,
@@ -1007,6 +1045,11 @@ const ContractDoc = ({ d, signatureDataUri, clientSignatureDataUri, clientSigned
           unenforceable by any court of competent jurisdiction, that provision or part
           thereof will be severed from this Agreement and all other provisions will continue
           in full force and effect.
+        </Text>
+        <Text style={s.subheading}>13.8 Offer Period</Text>
+        <Text style={s.body}>
+          This Agreement is offered for 7 days from the date it is sent. The Event date is only
+          reserved once Client has signed this Agreement and paid the Deposit within that time.
         </Text>
 
         <Divider />
